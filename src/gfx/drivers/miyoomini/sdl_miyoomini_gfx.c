@@ -588,17 +588,14 @@ static void sdl_miyoomini_toggle_powersave(bool state) {
    sdl_miyoomini_set_cpugovernor(state ? POWERSAVE : PERFORMANCE);
 }
 
+/* SIGCONT (keymon: after a standby, around a GameSwitcher screenshot, before
+ * quitting) only sets this; the next frame sets the governor again. fopen and
+ * fprintf in the handler could wait for ever on the malloc lock held by the
+ * thread it interrupted. */
+static volatile sig_atomic_t sdl_miyoomini_sigcont = 0;
+
 static void sdl_miyoomini_sighandler(int sig) {
-   switch (sig) {
-   case SIGSTOP:
-      sdl_miyoomini_toggle_powersave(true);
-      break;
-   case SIGCONT:
-      sdl_miyoomini_toggle_powersave(false);
-      break;
-   default:
-      break;
-   }
+   if (sig == SIGCONT) sdl_miyoomini_sigcont = 1;
 }
 
 static void sdl_miyoomini_init_font_color(sdl_miyoomini_video_t *vid) {
@@ -900,6 +897,10 @@ static bool sdl_miyoomini_gfx_frame(void *data, const void *frame,
     * - Menu is inactive and input 'content' frame
     *   data is NULL (may happen when e.g. a running
     *   core skips a frame) */
+   if (unlikely(sdl_miyoomini_sigcont && vid)) {
+      sdl_miyoomini_sigcont = 0;
+      sdl_miyoomini_toggle_powersave(vid->menu_active);
+   }
    if (unlikely(!vid || (!frame && !vid->menu_active))) return true;
 
    /* If pause is active, we don't render anything

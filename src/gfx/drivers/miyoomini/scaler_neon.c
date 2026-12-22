@@ -1025,7 +1025,7 @@ void scale2x4_n16(void* __restrict src, void* __restrict dst, uint32_t sw, uint3
 	if (!sw||!sh) return;
 	uint32_t swl = sw * sizeof(uint16_t);
 	if (!sp) { sp = swl; } if (!dp) { dp = swl*2; }
-	if ( ((uintptr_t)src&3)||((uintptr_t)dst&3)||(sp&3)||(dp&3) ) { scale2x3_c16(src,dst,sw,sh,sp,dp); return; }
+	if ( ((uintptr_t)src&3)||((uintptr_t)dst&3)||(sp&3)||(dp&3) ) { scale2x4_c16(src,dst,sw,sh,sp,dp); return; }
 	uint32_t swl64 = swl & ~63;
 	uint32_t sadd = sp - swl;
 	uint32_t dadd = dp*4 - swl*2;

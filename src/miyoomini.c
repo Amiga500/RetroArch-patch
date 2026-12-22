@@ -152,11 +152,12 @@ static bool write_core_override_aspect_scale(settings_t *settings) {
 
   get_override_path(override_path, OVERRIDE_GAME);
 
-  if (!path_is_directory(override_path) ||
+  if (!path_is_valid(override_path) ||
       !check_config_has_scaling(override_path)) {
     get_override_path(override_path, OVERRIDE_CONTENT_DIR);
 
-    if (!path_is_directory(override_path)) {
+    if (!path_is_valid(override_path) ||
+        !check_config_has_scaling(override_path)) {
       get_override_path(override_path, OVERRIDE_CORE);
     }
   }

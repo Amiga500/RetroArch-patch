@@ -711,6 +711,9 @@ static void sdl_miyoomini_set_output(sdl_miyoomini_video_t* vid, unsigned width,
                if (Wx3 > Hx4) vid->video_h = Wx3 / 4;
                else           vid->video_w = Hx4 / 3;
             }
+            /* 752x560: a width of 748 or more gave a height over 560 */
+            if (vid->video_w > res_x) vid->video_w = res_x;
+            if (vid->video_h > res_y) vid->video_h = res_y;
          }
       }
       vid->video_x = (res_x - vid->video_w) >> 1;

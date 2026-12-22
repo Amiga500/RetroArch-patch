@@ -71,6 +71,8 @@ uint32_t		mma_db[MMADBMAX];
 static void* GFX_FlipThread(void* param) {
 	uint32_t	target_offset;
 	MI_U16		Fence;
+	void		(*callback)(void*);
+	void		*userdata;
 	pthread_mutex_lock(&flip_mx);
 	while(1) {
 		while (!now_flipping) pthread_cond_wait(&flip_req, &flip_mx);
@@ -80,19 +82,23 @@ static void* GFX_FlipThread(void* param) {
 			vinfo.yoffset = target_offset;
 			pthread_cond_signal(&flip_start);
 			pthread_mutex_unlock(&flip_mx);
+			// Read once: the main thread sets the callback to NULL when
+			// the message ends, also between the test and the call
+			callback = flip_callback;
+			userdata = userdata_callback;
 #ifdef	HAVE_OVERLAY
 			if (ovrsurface) {
 				MI_GFX_WaitAllDone(FALSE, flipFence);
 				OvrDst.phyAddr = finfo.smem_start + (res_x*target_offset*4);
 				MI_GFX_BitBlit(&OvrSrc, &OvrSrcRect, &OvrDst, &OvrDstRect, &OvrOpt, &Fence);
 				MI_GFX_WaitAllDone(FALSE, Fence); Fence = 0;
-				if (flip_callback) flip_callback(userdata_callback);
+				if (callback) callback(userdata);
 			} else
 #endif
-			if (flip_callback) {
+			if (callback) {
 				// Wait done always when callback is active
 				MI_GFX_WaitAllDone(FALSE, flipFence); Fence = 0;
-				flip_callback(userdata_callback);
+				callback(userdata);
 			} else if (Fence) { MI_GFX_WaitAllDone(FALSE, Fence); Fence = 0; }
 			ioctl(fd_fb, FBIOPAN_DISPLAY, &vinfo);
 			pthread_mutex_lock(&flip_mx);

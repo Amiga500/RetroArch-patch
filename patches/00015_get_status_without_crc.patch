@@ -1,0 +1,16 @@
+--- a/command.c
++++ b/command.c
+@@ -1208,8 +1208,11 @@
+       _len    += strlcpy(reply + _len, ",", sizeof(reply) - _len);
+       _len    += strlcpy(reply + _len,
+             path_basename(path_get(RARCH_PATH_BASENAME)), sizeof(reply) - _len);
+-      _len    += snprintf(reply + _len, sizeof(reply) - _len,
+-            ",crc32=%lx\n", (unsigned long)content_get_crc());
++      /* Not content_get_crc(): the first call reads up to 64 MB of the
++       * game's file, 4 s on the Miyoo's card with the GameSwitcher waiting,
++       * and nothing there uses it. The field stays: the GameSwitcher looks
++       * for the comma after the game's name. */
++      _len    += strlcpy(reply + _len, ",crc32=0\n", sizeof(reply) - _len);
+    }
+    else
+        _len = strlcpy(reply, "GET_STATUS CONTENTLESS", sizeof(reply));

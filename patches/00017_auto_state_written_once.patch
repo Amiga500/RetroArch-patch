@@ -1,0 +1,121 @@
+--- a/tasks/task_save.c
++++ b/tasks/task_save.c
+@@ -135,6 +135,16 @@
+ 
+ static bool save_state_in_background       = false;
+ 
++/* The auto state written last, while the game has not moved since: closing it
++ * then would write the same one again (the GameSwitcher saves when it opens
++ * and RetroArch saved once more when it was closed from there). */
++static char auto_state_current[PATH_MAX_LENGTH];
++
++void content_auto_state_changed(void)
++{
++   auto_state_current[0] = '\0';
++}
++
+ typedef struct rastate_size_info
+ {
+    size_t total_size;
+@@ -1336,6 +1346,15 @@
+       return false;
+    }
+ 
++   if (     !string_is_empty(auto_state_current)
++         && string_is_equal(auto_state_current, path)
++         && path_is_valid(path))
++   {
++      RARCH_LOG("[State] Auto state is current, not written again.\n");
++      return true;
++   }
++   content_auto_state_changed();
++
+    _len = core_serialize_size();
+    if (_len == 0)
+       return false;
+@@ -1381,6 +1400,7 @@
+       take_screenshot(dir_screenshot, path, true, validfb, false, false);
+    }
+ #endif
++   strlcpy(auto_state_current, path, sizeof(auto_state_current));
+    return true;
+ }
+ 
+--- a/content.h
++++ b/content.h
+@@ -57,6 +57,10 @@
+ /* Save an automatic savestate to disk. */
+ bool content_auto_save_state(const char *path);
+ 
++/* The game ran, was reset, loaded a state or changed disk: the next auto
++ * state has to be written. */
++void content_auto_state_changed(void);
++
+ /* Check a ram state write to disk. */
+ bool content_ram_state_pending(void);
+ 
+--- a/runloop.c
++++ b/runloop.c
+@@ -7954,6 +7954,7 @@
+ bool core_unserialize(retro_ctx_serialize_info_t *info)
+ {
+    runloop_state_t *runloop_st  = &runloop_state;
++   content_auto_state_changed();
+    if (!info || !runloop_st->current_core.retro_unserialize(info->data_const, info->size))
+       return false;
+ 
+@@ -7975,6 +7976,7 @@
+    if (!info)
+       return false;
+ 
++   content_auto_state_changed();
+    runloop_st->flags |=  RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;
+    ret = runloop_st->current_core.retro_unserialize(info->data_const, info->size);
+    runloop_st->flags &= ~RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;
+@@ -8039,6 +8041,7 @@
+    runloop_state_t *runloop_st    = &runloop_state;
+    video_driver_state_t *video_st = video_state_get_ptr();
+    video_st->frame_cache_data     = NULL;
++   content_auto_state_changed();
+    runloop_st->current_core.retro_reset();
+ }
+ 
+@@ -8068,6 +8071,8 @@
+    }
+ #endif
+ 
++   content_auto_state_changed();
++
+    if (early_polling)
+       input_driver_poll();
+    else if (late_polling)
+--- a/runahead.c
++++ b/runahead.c
+@@ -1612,6 +1612,8 @@
+    unsigned input_max_users          = settings->uints.input_max_users;
+    bool run_ahead_hide_warnings      = settings->bools.run_ahead_hide_warnings;
+ 
++   content_auto_state_changed();
++
+    /* Poll and check for dirty input */
+    preempt_input_poll(preempt, runloop_st, input_max_users);
+ 
+--- a/disk_control_interface.c
++++ b/disk_control_interface.c
+@@ -27,6 +27,7 @@
+ #include "retroarch.h"
+ #include "verbosity.h"
+ #include "msg_hash.h"
++#include "content.h"
+ 
+ #include "disk_control_interface.h"
+ 
+@@ -417,6 +418,8 @@
+    if (!disk_control)
+       return false;
+ 
++   content_auto_state_changed();
++
+    if (   !disk_control->cb.get_eject_state
+        || !disk_control->cb.get_num_images
+        || !disk_control->cb.set_image_index)

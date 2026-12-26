@@ -1,0 +1,14 @@
+--- a/libretro-common/formats/png/rpng_encode.c
++++ b/libretro-common/formats/png/rpng_encode.c
+@@ -324,6 +324,11 @@
+    if (!stream)
+       GOTO_END_ERROR();
+ 
++   /* zlib's default here is 9: up to 0.6 s on the Miyoo's CPU for the
++    * picture beside a save state, 0.05 s at 3, a few KB larger. Only here:
++    * netplay uses the same default. */
++   stream_backend->define(stream, "level", 3);
++
+    stream_backend->set_in(
+          stream,
+          encode_buf,

@@ -1,0 +1,17 @@
+--- a/libretro-common/streams/rzip_stream.c
++++ b/libretro-common/streams/rzip_stream.c
+@@ -32,10 +32,10 @@
+ #define RZIP_VERSION 1
+ 
+ /* Compression level
+- * > zlib default of 6 provides the best
+- *   balance between file size and
+- *   compression speed */
+-#define RZIP_COMPRESSION_LEVEL 6
++ * > 3 on the Miyoo: a PlayStation save state
++ *   in 0.6 s instead of 1.0 s, 3% larger.
++ *   Files of any level are read the same */
++#define RZIP_COMPRESSION_LEVEL 3
+ 
+ /* Default chunk size: 128kb */
+ #define RZIP_DEFAULT_CHUNK_SIZE 131072

@@ -17,7 +17,16 @@
  typedef struct rastate_size_info
  {
     size_t total_size;
-@@ -1336,6 +1346,15 @@
+@@ -666,6 +676,8 @@
+  **/
+ bool content_undo_save_state(void)
+ {
++   /* The file may be the auto state: the older one goes back in it. */
++   content_auto_state_changed();
+    if (core_info_current_supports_savestate())
+       return task_push_undo_save_state(
+             undo_save_buf.path,
+@@ -1336,6 +1348,15 @@
        return false;
     }
  
@@ -33,7 +42,23 @@
     _len = core_serialize_size();
     if (_len == 0)
        return false;
-@@ -1381,6 +1400,7 @@
+@@ -1366,7 +1387,14 @@
+       return false;
+    }
+ 
+-   intfstream_close(file);
++   /* The last data and the header are written here: on a full card this is
++    * where it fails, and the state is not there. */
++   if (intfstream_close(file) != 0)
++   {
++      free(serial_data);
++      free(file);
++      return false;
++   }
+    free(serial_data);
+    free(file);
+ 
+@@ -1381,6 +1409,7 @@
        take_screenshot(dir_screenshot, path, true, validfb, false, false);
     }
  #endif
@@ -119,3 +144,17 @@
     if (   !disk_control->cb.get_eject_state
         || !disk_control->cb.get_num_images
         || !disk_control->cb.set_image_index)
+--- a/libretro-common/streams/rzip_stream.c
++++ b/libretro-common/streams/rzip_stream.c
+@@ -1051,7 +1051,10 @@
+    {
+       if (    ((stream->in_buf_ptr > 0)
+             && !rzipstream_write_chunk(stream))
+-            || !rzipstream_write_file_header(stream))
++            || !rzipstream_write_file_header(stream)
++            /* What is still buffered fails here when the card is full:
++             * closing the file does not report it. */
++            || (filestream_flush(stream->file) != 0))
+       {
+          /* Stream must be free()'d regardless */
+          rzipstream_free_stream(stream);

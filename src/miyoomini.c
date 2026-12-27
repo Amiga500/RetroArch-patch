@@ -9,10 +9,46 @@
 #include "runloop.h"
 #include "string/stdstring.h"
 #include "verbosity.h"
+#include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
+#include <linux/kd.h>
+#include <linux/keyboard.h>
+#include <stdarg.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+#ifndef RTLD_NEXT
+#define RTLD_NEXT ((void *)-1l)
+#endif
+
+/**
+ * @brief SDL_Init reads the console's 256 keyboard tables, 65,536 calls one
+ * key at a time: 0.1 s at every start on a Mini+ (found by robcodedev).
+ *
+ * The buttons are in the first table only. This ioctl is found before the C
+ * library's: it refuses the other 255 (SDL then leaves the table empty) and
+ * passes on all the rest, also to libpadsp.so when it is preloaded.
+ */
+int ioctl(int fd, unsigned long request, ...) {
+  static int (*next)(int, unsigned long, ...);
+  va_list list;
+  void *argument;
+
+  va_start(list, request);
+  argument = va_arg(list, void *);
+  va_end(list);
+
+  if (request == KDGKBENT &&
+      ((const struct kbentry *)argument)->kb_table != 0) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (!next)
+    next = (int (*)(int, unsigned long, ...))dlsym(RTLD_NEXT, "ioctl");
+  return next(fd, request, argument);
+}
 
 static int res_x = 0, res_y = 0;
 
